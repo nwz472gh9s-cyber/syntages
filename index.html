@@ -64,7 +64,7 @@
 <nav class="bar" id="bar">
   <a href="#/" data-t="home"><span class="i">📖</span>Συνταγές</a>
   <a href="#/new" data-t="new"><span class="i">＋</span>Νέα</a>
-  <a href="#/import" data-t="import"><span class="i">🌐</span>Από site</a>
+  <a href="#/import" data-t="import"><span class="i">📥</span>Εισαγωγή</a>
   <a href="#/list" data-t="list"><span class="i">🛒</span>Λίστα</a>
 </nav>
 
@@ -200,6 +200,67 @@ async function fetchPage(url) {
   throw new Error("fetch");
 }
 
+
+/* ---------------- Εισαγωγή από αρχείο (.txt, .docx) ---------------- */
+async function docxText(file) {
+  const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer);
+  let e = buf.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("zip");
+  let off = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true);
+  for (let i = 0; i < n; i++) {
+    const method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true);
+    const nl = dv.getUint16(off + 28, true), xl = dv.getUint16(off + 30, true), cl = dv.getUint16(off + 32, true), lo = dv.getUint32(off + 42, true);
+    const name = new TextDecoder().decode(buf.subarray(off + 46, off + 46 + nl));
+    if (name === "word/document.xml") {
+      const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+      let data = buf.subarray(start, start + csize);
+      if (method === 8) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+      const xml = new DOMParser().parseFromString(new TextDecoder().decode(data), "application/xml");
+      const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", out = [];
+      for (const para of xml.getElementsByTagNameNS(W, "p")) {
+        let t = "";
+        for (const el of para.getElementsByTagNameNS(W, "*")) {
+          if (el.localName === "t") t += el.textContent;
+          else if (el.localName === "tab") t += " ";
+          else if (el.localName === "br") t += "\n";
+        }
+        out.push(t);
+      }
+      return out.join("\n");
+    }
+    off += 46 + nl + xl + cl;
+  }
+  throw new Error("docx");
+}
+function parseRecipeText(text) {
+  const lines = text.replace(/\r/g, "").split("\n").map(l => l.replace(/\u00a0/g, " ").trim());
+  const o = { title: "", servings: 4, time: "", category: "", ingredients: [], steps: [], notes: [] };
+  const H = { ingredients: /^(υλικ[άα]|συστατικ[άα]|τι\s+χρει[άα]ζ|ingredients)/i, steps: /^(εκτ[έε]λεση|οδηγ[ίι]ες|τρ[όο]πος|παρασκευ[ήη]|β[ήη]ματα|method|instructions|directions|preparation)/i, notes: /^(σημει[ώω]σεις|συμβουλ|tips|notes)/i };
+  let sec = null, seen = false;
+  for (let l of lines) {
+    if (!l) continue;
+    if (!o.title) { o.title = l.replace(/^#+\s*/, ""); continue; }
+    const sv = l.match(/^(μερ[ίι]δες|serves|servings|yield)\s*[:\-]?\s*(\d+)/i); if (sv) { o.servings = +sv[2]; continue; }
+    const tm = l.match(/^(χρ[όο]νος|time|συνολικ[όο]ς χρ[όο]νος)\s*[:\-]\s*(.+)/i); if (tm) { o.time = tm[2]; continue; }
+    const ct = l.match(/^(κατηγορ[ίι]α|category)\s*[:\-]\s*(.+)/i); if (ct) { o.category = ct[2]; continue; }
+    let hit = null;
+    for (const [k, re] of Object.entries(H)) if (re.test(l.replace(/^#+\s*/, "")) && l.length < 40) hit = k;
+    if (hit) { sec = hit; seen = true; const rest = l.split(/:\s*/).slice(1).join(": ").trim(); if (rest) o[sec].push(rest); continue; }
+    l = l.replace(/^[-•*·▪●]\s*/, "");
+    if (sec === "steps") l = l.replace(/^\d+\s*[.)]\s*/, "");
+    if (sec) o[sec].push(l);
+    else if (!seen) (parseQty(l) || /^[-•*·]/.test(l) ? o.ingredients : o.steps).push(l);
+  }
+  return { title: o.title, servings: o.servings || 4, time: o.time, category: o.category,
+    ingredients: o.ingredients.join("\n"), steps: o.steps.join("\n"), notes: o.notes.join("\n") };
+}
+async function readRecipeFile(f) {
+  const n = f.name.toLowerCase();
+  if (n.endsWith(".docx")) return parseRecipeText(await docxText(f));
+  if (n.endsWith(".doc")) throw new Error("doc");
+  return parseRecipeText(await f.text());
+}
+
 /* ---------------- Οθόνες ---------------- */
 let state = { cat: "", q: "" };
 const app = $("#app");
@@ -225,7 +286,7 @@ async function home() {
       <a class="item" href="#/r/${r.id}">
         ${r.photo ? `<img class="thumb" src="${r.photo}" alt="">` : `<span class="thumb">🍲</span>`}
         <span><b>${esc(r.title)}</b><span class="k">${esc([r.category, r.time].filter(Boolean).join(" · "))}</span></span>
-      </a>`).join("") : `<p class="empty">${all.length ? "Δεν βρέθηκε συνταγή." : "Δεν υπάρχουν ακόμα συνταγές.<br>Πάτα «Νέα» ή «Από site»."}</p>`;
+      </a>`).join("") : `<p class="empty">${all.length ? "Δεν βρέθηκε συνταγή." : "Δεν υπάρχουν ακόμα συνταγές.<br>Πάτα «Νέα» ή «Εισαγωγή»."}</p>`;
   };
   draw();
   $("#q").oninput = e => { state.q = e.target.value; draw(); };
@@ -340,12 +401,18 @@ async function edit(id, pre) {
 
 function importer() {
   app.innerHTML = `
-    <h1>Από site</h1>
-    <p class="tag">Επικόλλησε τη διεύθυνση μιας συνταγής</p>
+    <h1>Εισαγωγή</h1>
+    <p class="tag">Από ένα site ή από αρχείο</p>
+    <h2>Από site</h2>
     <div class="card">
       <input id="u" type="url" inputmode="url" placeholder="https://…" autocomplete="off">
       <button class="btn pri full" id="go" style="margin-top:12px">Εισαγωγή</button>
       <p id="msg" class="note"></p>
+    </div>
+    <h2>Από αρχείο</h2>
+    <div class="card">
+      <label class="btn full" style="margin:0">📄 Επιλογή αρχείου .txt ή .docx<input type="file" id="fl" accept=".txt,.docx,.doc,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden"></label>
+      <p id="fm" class="note">Μία συνταγή σε κάθε αρχείο. Η πρώτη γραμμή γίνεται τίτλος, και οι λέξεις «Υλικά» και «Εκτέλεση» χωρίζουν τα κομμάτια.</p>
     </div>
     <details class="foot"><summary>Πώς δουλεύει</summary>
       <p>Τα περισσότερα sites συνταγών (π.χ. Akis, Argiro, Συνταγές της Γιαγιάς, BBC Good Food) γράφουν τη συνταγή και σε κρυφή τυποποιημένη μορφή (schema.org/Recipe). Η εφαρμογή διαβάζει αυτήν. Αν ένα site δεν την έχει, θα σου ανοίξει κενή φόρμα για να τη γράψεις.</p>
@@ -360,6 +427,11 @@ function importer() {
       else edit(null, rec);
     } catch (e) { $("#msg").innerHTML = `<span class="err">Η σελίδα δεν άνοιξε. Δοκίμασε ξανά σε λίγο.</span>`; }
     $("#go") && ($("#go").disabled = false);
+  };
+  $("#fl").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const rec = await readRecipeFile(f); if (!rec.title) throw 0; edit(null, rec); }
+    catch (x) { $("#fm").innerHTML = `<span class="err">${x && x.message === "doc" ? "Τα παλιά αρχεία .doc δεν διαβάζονται. Άνοιξέ το στο Word και αποθήκευσέ το ως .docx." : "Το αρχείο δεν διαβάστηκε."}</span>`; }
   };
   $("#go").onclick = go; $("#u").onkeydown = e => e.key === "Enter" && go();
   const shared = new URLSearchParams(location.search).get("url") || new URLSearchParams(location.search).get("text");
