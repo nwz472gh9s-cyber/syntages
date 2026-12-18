@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f9">
+<meta name="color-scheme" content="light">
+<title>Συνταγές</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#5b6475; --line:#d9dde4; --acc:#b4532a; --acc2:#fbeee7; --bad:#b3261e; --ok:#2e7d32; color-scheme: light; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:680px; margin:0 auto; padding:12px 14px 96px; }
+  h1 { font-size:2rem; font-weight:700; letter-spacing:-.01em; margin:34px 4px 6px; line-height:1.2; }
+  h2 { font-size:1.15rem; margin:22px 4px 8px; }
+  .tag { color:var(--mute); font-size:1.05rem; margin:0 4px 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  label { display:block; font-size:.9rem; color:var(--mute); margin:12px 0 4px; }
+  input, select, textarea { width:100%; font:inherit; font-size:1.05rem; padding:11px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); }
+  textarea { min-height:140px; resize:vertical; }
+  button { font:inherit; cursor:pointer; }
+  .btn { text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:11px 16px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:1rem; min-height:46px; }
+  .btn.pri { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .btn.bad { color:var(--bad); }
+  .btn.full { width:100%; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; min-width:0; }
+  .chips { display:flex; gap:8px; overflow-x:auto; padding:2px 2px 10px; scrollbar-width:none; }
+  .chip { flex:none; padding:8px 14px; border-radius:20px; border:1px solid var(--line); background:var(--card); font-size:.95rem; }
+  .chip[aria-pressed="true"] { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .list { display:grid; gap:10px; }
+  .item { display:flex; gap:12px; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px; text-decoration:none; color:inherit; }
+  .thumb { width:64px; height:64px; border-radius:10px; flex:none; object-fit:cover; background:var(--acc2); display:flex; align-items:center; justify-content:center; font-size:1.6rem; }
+  .item b { display:block; font-weight:600; }
+  .k { font-size:.85rem; color:var(--mute); }
+  .hero { width:100%; max-height:320px; object-fit:cover; border-radius:14px; display:block; margin:8px 0 4px; }
+  .serv { display:flex; align-items:center; gap:12px; }
+  .serv button { width:46px; height:46px; border-radius:50%; border:1px solid var(--line); background:var(--card); font-size:1.4rem; }
+  .serv span { font-size:1.2rem; font-weight:600; min-width:2ch; text-align:center; }
+  ul.ing { list-style:none; padding:0; margin:0; }
+  ul.ing li { padding:9px 2px; border-top:1px solid var(--line); }
+  ul.ing li:first-child { border-top:0; }
+  ul.ing li.hd { font-weight:600; color:var(--mute); padding-top:14px; }
+  ol.steps { padding-left:22px; margin:0; } ol.steps li { margin-bottom:12px; }
+  .shop li { display:flex; gap:12px; align-items:center; }
+  .shop input[type=checkbox] { width:24px; height:24px; flex:none; accent-color:var(--acc); }
+  .shop li.done span { text-decoration:line-through; color:var(--mute); }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:rgba(255,255,255,.96); border-top:1px solid var(--line); display:flex; justify-content:space-around; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); backdrop-filter:blur(8px); }
+  .bar a { flex:1; text-align:center; text-decoration:none; color:var(--mute); font-size:.78rem; padding:4px 0; }
+  .bar a .i { display:block; font-size:1.4rem; line-height:1.2; }
+  .bar a.on { color:var(--acc); font-weight:600; }
+  .back { color:var(--acc); text-decoration:none; display:inline-block; margin:16px 4px 0; }
+  .note { font-size:.85rem; color:var(--mute); }
+  .err { color:var(--bad); font-weight:600; }
+  .okm { color:var(--ok); font-weight:600; }
+  details summary { cursor:pointer; color:var(--acc); }
+  .foot { font-size:.8rem; color:var(--mute); margin:28px 4px 0; }
+  .empty { text-align:center; color:var(--mute); padding:36px 10px; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+
+<nav class="bar" id="bar">
+  <a href="#/" data-t="home"><span class="i">📖</span>Συνταγές</a>
+  <a href="#/new" data-t="new"><span class="i">＋</span>Νέα</a>
+  <a href="#/import" data-t="import"><span class="i">🌐</span>Από site</a>
+  <a href="#/list" data-t="list"><span class="i">🛒</span>Λίστα</a>
+</nav>
+
+<script>
+"use strict";
+/* ---------------- Αποθήκευση (IndexedDB στη συσκευή) ---------------- */
+const DB = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open("syntages", 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore("recipes", { keyPath: "id" }); r.result.createObjectStore("kv"); };
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  tx(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode), s = t.objectStore(store);
+      const q = fn(s); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error);
+    });
+  },
+  all() { return this.tx("recipes", "readonly", s => s.getAll()); },
+  get(id) { return this.tx("recipes", "readonly", s => s.get(id)); },
+  put(r) { return this.tx("recipes", "readwrite", s => s.put(r)); },
+  del(id) { return this.tx("recipes", "readwrite", s => s.delete(id)); },
+  kget(k) { return this.tx("kv", "readonly", s => s.get(k)); },
+  kset(k, v) { return this.tx("kv", "readwrite", s => s.put(v, k)); }
+};
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+/* ---------------- Βοηθητικά ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ς/g, "σ");
+const CATS = ["Κυρίως", "Ζυμαρικά", "Σαλάτες", "Σούπες", "Όσπρια", "Ψάρια", "Ορεκτικά", "Πίτες", "Γλυκά", "Πρωινό", "Άλλο"];
+const dateEU = t => new Date(t).toLocaleDateString("el-GR", { day:"2-digit", month:"2-digit", year:"numeric" });
+
+/* Ποσότητες: «1 1/2», «½», «0,5», «200-250» */
+const UNI = { "½":.5, "⅓":1/3, "⅔":2/3, "¼":.25, "¾":.75, "⅛":.125 };
+function parseQty(line) {
+  const m = line.match(/^\s*(\d+\s+\d+\/\d+|\d+\/\d+|\d*[.,]?\d+(?:\s*[½⅓⅔¼¾⅛])?|[½⅓⅔¼¾⅛])(\s*[-–]\s*(\d*[.,]?\d+))?/);
+  if (!m) return null;
+  const val = t => {
+    t = t.trim(); let v = 0;
+    for (const [c, n] of Object.entries(UNI)) if (t.includes(c)) { v += n; t = t.replace(c, "").trim(); }
+    if (!t) return v;
+    if (/^\d+\s+\d+\/\d+$/.test(t)) { const [w, f] = t.split(/\s+/); const [a, b] = f.split("/"); return v + +w + a / b; }
+    if (/^\d+\/\d+$/.test(t)) { const [a, b] = t.split("/"); return v + a / b; }
+    return v + parseFloat(t.replace(",", "."));
+  };
+  return { a: val(m[1]), b: m[3] ? val(m[3]) : null, rest: line.slice(m[0].length) };
+}
+function fmt(n) {
+  if (n >= 10) return String(Math.round(n));
+  const fr = [[.25,"¼"],[1/3,"⅓"],[.5,"½"],[2/3,"⅔"],[.75,"¾"]];
+  const w = Math.floor(n), f = n - w;
+  for (const [v, c] of fr) if (Math.abs(f - v) < .04) return (w ? w + " " : "") + c;
+  if (f < .04) return String(w);
+  if (f > .96) return String(w + 1);
+  return (Math.round(n * 10) / 10).toString().replace(".", ",");
+}
+function scaleLine(line, k) {
+  if (k === 1) return line;
+  const q = parseQty(line); if (!q || !q.a) return line;
+  return fmt(q.a * k) + (q.b ? "–" + fmt(q.b * k) : "") + q.rest;
+}
+const isHeader = l => /^#|:\s*$/.test(l.trim());
+
+/* Φωτογραφία: σμίκρυνση σε 1000px JPEG */
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, 1000 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      res(c.toDataURL("image/jpeg", .75));
+    };
+    img.onerror = rej; img.src = url;
+  });
+}
+
+/* ---------------- Εισαγωγή από site (schema.org Recipe) ---------------- */
+function isoDur(s) {
+  const m = String(s || "").match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/); if (!m) return "";
+  const min = (+m[1] || 0) * 1440 + (+m[2] || 0) * 60 + (+m[3] || 0);
+  return min ? (min >= 60 ? Math.floor(min / 60) + " ώρ." + (min % 60 ? " " + (min % 60) + "΄" : "") : min + "΄") : "";
+}
+function txt(h) { const d = document.createElement("div"); d.innerHTML = String(h || ""); return d.textContent.replace(/\s+/g, " ").trim(); }
+function findRecipe(o) {
+  if (!o || typeof o !== "object") return null;
+  if (Array.isArray(o)) { for (const x of o) { const r = findRecipe(x); if (r) return r; } return null; }
+  const t = o["@type"]; if (t === "Recipe" || (Array.isArray(t) && t.includes("Recipe"))) return o;
+  return findRecipe(o["@graph"]) || findRecipe(o.mainEntity);
+}
+function steps(ins) {
+  const out = [];
+  const walk = x => {
+    if (!x) return;
+    if (typeof x === "string") { txt(x).split(/\n+/).forEach(s => s.trim() && out.push(s.trim())); return; }
+    if (Array.isArray(x)) return x.forEach(walk);
+    if (x["@type"] === "HowToSection") { if (x.name) out.push("# " + txt(x.name)); return walk(x.itemListElement); }
+    if (x.text || x.name) out.push(txt(x.text || x.name));
+  };
+  walk(ins); return out;
+}
+function parseRecipeHTML(html, url) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  let r = null;
+  for (const s of doc.querySelectorAll('script[type="application/ld+json"]')) {
+    try { r = findRecipe(JSON.parse(s.textContent)); } catch (e) {}
+    if (r) break;
+  }
+  if (!r) return null;
+  let img = r.image; if (Array.isArray(img)) img = img[0]; if (img && typeof img === "object") img = img.url;
+  let y = r.recipeYield; if (Array.isArray(y)) y = y[0];
+  const serv = parseInt(String(y || "").match(/\d+/)?.[0] || "4", 10);
+  let cat = r.recipeCategory; if (Array.isArray(cat)) cat = cat[0];
+  return {
+    title: txt(r.name), servings: serv || 4, category: txt(cat) || "",
+    time: isoDur(r.totalTime || r.cookTime), source: url,
+    ingredients: (r.recipeIngredient || r.ingredients || []).map(txt).join("\n"),
+    steps: steps(r.recipeInstructions).join("\n"), imageUrl: typeof img === "string" ? img : ""
+  };
+}
+const PROXIES = [u => u, u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u), u => "https://corsproxy.io/?url=" + encodeURIComponent(u)];
+async function fetchPage(url) {
+  for (const p of PROXIES) {
+    try { const r = await fetch(p(url)); if (r.ok) { const h = await r.text(); if (h.length > 500) return h; } } catch (e) {}
+  }
+  throw new Error("fetch");
+}
+
+/* ---------------- Οθόνες ---------------- */
+let state = { cat: "", q: "" };
+const app = $("#app");
+
+async function home() {
+  const all = (await DB.all()).sort((a, b) => a.title.localeCompare(b.title, "el"));
+  const cats = [...new Set(all.map(r => r.category).filter(Boolean))].sort((a, b) => CATS.indexOf(a) - CATS.indexOf(b));
+  app.innerHTML = `
+    <h1>Συνταγές</h1>
+    <p class="tag">${all.length ? all.length + " συνταγ" + (all.length === 1 ? "ή" : "ές") : "Η κουζίνα μας"}</p>
+    <input id="q" type="search" placeholder="Αναζήτηση σε τίτλο ή υλικά" value="${esc(state.q)}" autocomplete="off">
+    <div class="chips" style="margin-top:12px">${["", ...cats].map(c => `<button class="chip" data-c="${esc(c)}" aria-pressed="${state.cat === c}">${c ? esc(c) : "Όλες"}</button>`).join("")}</div>
+    <div class="list" id="res"></div>
+    <details class="foot"><summary>Αντίγραφο ασφαλείας</summary>
+      <p>Οι συνταγές αποθηκεύονται σε αυτή τη συσκευή. Κράτα κάπου ένα αρχείο, για να μη χαθούν αν αλλάξει το κινητό.</p>
+      <div class="row"><button class="btn" id="exp">Αποθήκευση αρχείου</button><label class="btn" style="margin:0">Επαναφορά<input type="file" id="imp" accept=".json,application/json" class="hidden"></label></div>
+      <p id="bk" class="note"></p>
+    </details>`;
+  const draw = () => {
+    const q = norm(state.q).trim();
+    const list = all.filter(r => (!state.cat || r.category === state.cat) && (!q || norm(r.title + " " + r.ingredients + " " + (r.tags || "")).includes(q)));
+    $("#res").innerHTML = list.length ? list.map(r => `
+      <a class="item" href="#/r/${r.id}">
+        ${r.photo ? `<img class="thumb" src="${r.photo}" alt="">` : `<span class="thumb">🍲</span>`}
+        <span><b>${esc(r.title)}</b><span class="k">${esc([r.category, r.time].filter(Boolean).join(" · "))}</span></span>
+      </a>`).join("") : `<p class="empty">${all.length ? "Δεν βρέθηκε συνταγή." : "Δεν υπάρχουν ακόμα συνταγές.<br>Πάτα «Νέα» ή «Από site»."}</p>`;
+  };
+  draw();
+  $("#q").oninput = e => { state.q = e.target.value; draw(); };
+  app.querySelectorAll(".chip").forEach(b => b.onclick = () => { state.cat = b.dataset.c; app.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(); });
+  $("#exp").onclick = async () => {
+    const data = { app: "syntages", v: 1, date: Date.now(), recipes: await DB.all(), list: (await DB.kget("list")) || [] };
+    const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+    const name = "syntages-" + dateEU(Date.now()).replace(/\//g, "-") + ".json";
+    const file = new File([blob], name, { type: "application/json" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  };
+  $("#imp").onchange = async e => {
+    try {
+      const d = JSON.parse(await e.target.files[0].text());
+      if (d.app !== "syntages") throw 0;
+      for (const r of d.recipes) await DB.put(r);
+      $("#bk").innerHTML = `<span class="okm">Επαναφέρθηκαν ${d.recipes.length} συνταγές.</span>`; setTimeout(route, 900);
+    } catch (x) { $("#bk").innerHTML = `<span class="err">Το αρχείο δεν αναγνωρίστηκε.</span>`; }
+  };
+}
+
+async function view(id) {
+  const r = await DB.get(id); if (!r) return (location.hash = "#/");
+  let n = r.servings || 4;
+  app.innerHTML = `
+    <a class="back" href="#/">‹ Συνταγές</a>
+    <h1>${esc(r.title)}</h1>
+    <p class="tag">${esc([r.category, r.time].filter(Boolean).join(" · ")) || "&nbsp;"}</p>
+    ${r.photo ? `<img class="hero" src="${r.photo}" alt="">` : ""}
+    <div class="card">
+      <div class="row" style="align-items:center"><span>Μερίδες</span>
+        <div class="serv" style="justify-content:flex-end"><button id="m" aria-label="Λιγότερες">−</button><span id="n"></span><button id="p" aria-label="Περισσότερες">+</button></div></div>
+    </div>
+    <h2>Υλικά</h2>
+    <div class="card"><ul class="ing" id="ing"></ul>
+      <button class="btn full" id="toList" style="margin-top:10px">🛒 Στη λίστα για ψώνια</button><p id="added" class="note"></p></div>
+    <h2>Εκτέλεση</h2>
+    <div class="card"><ol class="steps">${String(r.steps || "").split("\n").filter(s => s.trim()).map(s => isHeader(s) ? `</ol><p><b>${esc(s.replace(/^#\s*/, ""))}</b></p><ol class="steps">` : `<li>${esc(s)}</li>`).join("")}</ol></div>
+    ${r.notes ? `<h2>Σημειώσεις</h2><div class="card">${esc(r.notes).replace(/\n/g, "<br>")}</div>` : ""}
+    ${r.source ? `<p class="note">Πηγή: <a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(new URL(r.source).hostname)}</a></p>` : ""}
+    <div class="row" style="margin-top:18px"><a class="btn" href="#/edit/${r.id}">Αλλαγές</a><button class="btn bad" id="del">Διαγραφή</button></div>
+    <p class="foot">Προστέθηκε ${dateEU(r.created || Date.now())}${r.updated && r.updated !== r.created ? " · αλλαγή " + dateEU(r.updated) : ""}</p>`;
+  const lines = () => String(r.ingredients || "").split("\n").filter(s => s.trim());
+  const draw = () => {
+    $("#n").textContent = n; const k = n / (r.servings || 4);
+    $("#ing").innerHTML = lines().map(l => isHeader(l) ? `<li class="hd">${esc(l.replace(/^#\s*/, ""))}</li>` : `<li>${esc(scaleLine(l, k))}</li>`).join("");
+  };
+  draw();
+  $("#m").onclick = () => { if (n > 1) { n--; draw(); } };
+  $("#p").onclick = () => { n++; draw(); };
+  $("#toList").onclick = async () => {
+    const k = n / (r.servings || 4), list = (await DB.kget("list")) || [];
+    lines().filter(l => !isHeader(l)).forEach(l => list.push({ id: uid(), t: scaleLine(l, k), from: r.title, done: false }));
+    await DB.kset("list", list); $("#added").textContent = "Προστέθηκαν στη λίστα.";
+  };
+  let armed = false;
+  $("#del").onclick = async e => {
+    if (!armed) { armed = true; e.target.textContent = "Σίγουρα; Πάτα ξανά"; setTimeout(() => { armed = false; e.target.textContent = "Διαγραφή"; }, 4000); return; }
+    await DB.del(r.id); location.hash = "#/";
+  };
+}
+
+async function edit(id, pre) {
+  const r = id ? await DB.get(id) : Object.assign({ title: "", category: "", servings: 4, time: "", ingredients: "", steps: "", notes: "", photo: "", source: "" }, pre || {});
+  let photo = r.photo || "";
+  app.innerHTML = `
+    <a class="back" href="${id ? "#/r/" + id : "#/"}">‹ Πίσω</a>
+    <h1>${id ? "Αλλαγές" : "Νέα συνταγή"}</h1><p class="tag">&nbsp;</p>
+    <form class="card" id="f" onsubmit="return false">
+      <label for="t">Τίτλος</label><input id="t" required value="${esc(r.title)}">
+      <div class="row">
+        <div><label for="c">Κατηγορία</label><input id="c" list="cl" value="${esc(r.category)}"><datalist id="cl">${CATS.map(c => `<option value="${c}">`).join("")}</datalist></div>
+        <div><label for="s">Μερίδες</label><input id="s" type="number" inputmode="numeric" min="1" value="${r.servings || 4}"></div>
+      </div>
+      <label for="tm">Χρόνος</label><input id="tm" placeholder="π.χ. 45΄" value="${esc(r.time)}">
+      <label for="i">Υλικά, ένα σε κάθε γραμμή</label>
+      <textarea id="i" placeholder="500 γρ. κιμάς&#10;1 κρεμμύδι&#10;2 κ.σ. ελαιόλαδο">${esc(r.ingredients)}</textarea>
+      <p class="note">Η ποσότητα στην αρχή της γραμμής αλλάζει μόνη της με τις μερίδες. Γραμμή που τελειώνει σε «:» γίνεται υπότιτλος.</p>
+      <label for="st">Εκτέλεση, ένα βήμα σε κάθε γραμμή</label><textarea id="st">${esc(r.steps)}</textarea>
+      <label for="no">Σημειώσεις</label><textarea id="no" style="min-height:70px">${esc(r.notes)}</textarea>
+      <label>Φωτογραφία</label>
+      <img id="pv" class="hero ${photo ? "" : "hidden"}" src="${photo}" alt="">
+      <div class="row"><label class="btn" style="margin:0">📷 Επιλογή<input type="file" id="ph" accept="image/*" class="hidden"></label><button type="button" class="btn ${photo ? "" : "hidden"}" id="rm">Αφαίρεση</button></div>
+      <p id="pm" class="note"></p>
+      <button class="btn pri full" id="save" style="margin-top:18px">Αποθήκευση</button>
+      <p id="er" class="err"></p>
+    </form>`;
+  if (!photo && r.imageUrl) {
+    $("#pm").textContent = "Φόρτωση φωτογραφίας από το site…";
+    try {
+      let blob = null;
+      for (const p of PROXIES) { try { const x = await fetch(p(r.imageUrl)); if (x.ok) { blob = await x.blob(); break; } } catch (e) {} }
+      if (blob) { photo = await shrink(blob); $("#pv").src = photo; $("#pv").classList.remove("hidden"); $("#rm").classList.remove("hidden"); $("#pm").textContent = ""; }
+      else $("#pm").textContent = "Η φωτογραφία του site δεν φορτώθηκε. Μπορείς να βάλεις δική σου.";
+    } catch (e) { $("#pm").textContent = ""; }
+  }
+  $("#ph").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { photo = await shrink(f); $("#pv").src = photo; $("#pv").classList.remove("hidden"); $("#rm").classList.remove("hidden"); $("#pm").textContent = ""; }
+    catch (x) { $("#pm").textContent = "Η φωτογραφία δεν διαβάστηκε."; }
+  };
+  $("#rm").onclick = () => { photo = ""; $("#pv").classList.add("hidden"); $("#rm").classList.add("hidden"); };
+  $("#save").onclick = async () => {
+    const title = $("#t").value.trim(); if (!title) { $("#er").textContent = "Γράψε έναν τίτλο."; return; }
+    const now = Date.now();
+    const o = { id: r.id || uid(), created: r.created || now, updated: now, title, category: $("#c").value.trim(), servings: Math.max(1, parseInt($("#s").value, 10) || 4),
+      time: $("#tm").value.trim(), ingredients: $("#i").value.trim(), steps: $("#st").value.trim(), notes: $("#no").value.trim(), photo, source: r.source || "" };
+    try { await DB.put(o); location.hash = "#/r/" + o.id; } catch (e) { $("#er").textContent = "Δεν αποθηκεύτηκε. Ίσως γέμισε ο χώρος της συσκευής."; }
+  };
+}
+
+function importer() {
+  app.innerHTML = `
+    <h1>Από site</h1>
+    <p class="tag">Επικόλλησε τη διεύθυνση μιας συνταγής</p>
+    <div class="card">
+      <input id="u" type="url" inputmode="url" placeholder="https://…" autocomplete="off">
+      <button class="btn pri full" id="go" style="margin-top:12px">Εισαγωγή</button>
+      <p id="msg" class="note"></p>
+    </div>
+    <details class="foot"><summary>Πώς δουλεύει</summary>
+      <p>Τα περισσότερα sites συνταγών (π.χ. Akis, Argiro, Συνταγές της Γιαγιάς, BBC Good Food) γράφουν τη συνταγή και σε κρυφή τυποποιημένη μορφή (schema.org/Recipe). Η εφαρμογή διαβάζει αυτήν. Αν ένα site δεν την έχει, θα σου ανοίξει κενή φόρμα για να τη γράψεις.</p>
+      <p>Επειδή ο browser δεν επιτρέπει να διαβάσει άλλο site απευθείας, η σελίδα περνά από δωρεάν ενδιάμεσες υπηρεσίες (allorigins.win, corsproxy.io). Περνά μόνο η διεύθυνση της συνταγής, τίποτε προσωπικό.</p>
+    </details>`;
+  const go = async () => {
+    let u = $("#u").value.trim(); const m = u.match(/https?:\/\/\S+/); if (!m) { $("#msg").innerHTML = `<span class="err">Δεν είναι διεύθυνση.</span>`; return; }
+    u = m[0]; $("#msg").textContent = "Διαβάζω τη σελίδα…"; $("#go").disabled = true;
+    try {
+      const rec = parseRecipeHTML(await fetchPage(u), u);
+      if (!rec) { $("#msg").innerHTML = `<span class="err">Δεν βρέθηκε συνταγή σε αυτή τη σελίδα.</span> <a href="#" id="man">Γράψε την μόνη σου</a>`; $("#man").onclick = e => { e.preventDefault(); edit(null, { source: u }); }; }
+      else edit(null, rec);
+    } catch (e) { $("#msg").innerHTML = `<span class="err">Η σελίδα δεν άνοιξε. Δοκίμασε ξανά σε λίγο.</span>`; }
+    $("#go") && ($("#go").disabled = false);
+  };
+  $("#go").onclick = go; $("#u").onkeydown = e => e.key === "Enter" && go();
+  const shared = new URLSearchParams(location.search).get("url") || new URLSearchParams(location.search).get("text");
+  if (shared) { $("#u").value = shared; history.replaceState(null, "", location.pathname + "#/import"); go(); }
+}
+
+async function shop() {
+  let list = (await DB.kget("list")) || [];
+  const save = () => DB.kset("list", list);
+  app.innerHTML = `
+    <h1>Λίστα για ψώνια</h1><p class="tag" id="cnt"></p>
+    <div class="card"><div class="row"><input id="add" placeholder="Πρόσθεσε κάτι" autocomplete="off"><button class="btn pri" id="ab" style="flex:none">＋</button></div></div>
+    <div class="card"><ul class="ing shop" id="ul"></ul></div>
+    <div class="row"><button class="btn" id="sh">Αποστολή</button><button class="btn" id="cl">Καθάρισμα</button></div>`;
+  const draw = () => {
+    const left = list.filter(x => !x.done).length;
+    $("#cnt").textContent = list.length ? left + " από " + list.length + " απομένουν" : "Άδεια";
+    $("#ul").innerHTML = list.length ? list.map(x => `<li class="${x.done ? "done" : ""}"><input type="checkbox" data-id="${x.id}" ${x.done ? "checked" : ""}><span>${esc(x.t)}${x.from ? `<br><span class="k">${esc(x.from)}</span>` : ""}</span></li>`).join("") : `<li class="empty">Πρόσθεσε υλικά από μια συνταγή ή γράψε εδώ.</li>`;
+    $("#ul").querySelectorAll("input").forEach(c => c.onchange = () => { const it = list.find(x => x.id === c.dataset.id); it.done = c.checked; save(); draw(); });
+  };
+  draw();
+  const add = () => { const v = $("#add").value.trim(); if (!v) return; list.unshift({ id: uid(), t: v, done: false }); $("#add").value = ""; save(); draw(); };
+  $("#ab").onclick = add; $("#add").onkeydown = e => e.key === "Enter" && add();
+  $("#cl").onclick = () => { list = list.filter(x => !x.done); save(); draw(); };
+  $("#sh").onclick = async () => {
+    const text = "Ψώνια:\n" + list.filter(x => !x.done).map(x => "• " + x.t).join("\n");
+    if (navigator.share) { try { await navigator.share({ text }); } catch (e) {} }
+    else { await navigator.clipboard.writeText(text); $("#sh").textContent = "Αντιγράφηκε"; }
+  };
+}
+
+/* ---------------- Δρομολόγηση ---------------- */
+async function route() {
+  const h = location.hash.slice(1) || "/", [, a, b] = h.split("/");
+  document.querySelectorAll("#bar a").forEach(x => x.classList.toggle("on", x.dataset.t === ({ "": "home", r: "home", new: "new", edit: "new", import: "import", list: "list" }[a] || "home")));
+  window.scrollTo(0, 0);
+  if (a === "r") return view(b);
+  if (a === "new") return edit(null);
+  if (a === "edit") return edit(b);
+  if (a === "import") return importer();
+  if (a === "list") return shop();
+  return home();
+}
+window.addEventListener("hashchange", route);
+DB.open().then(() => { if (new URLSearchParams(location.search).has("url") || new URLSearchParams(location.search).has("text")) location.hash = "#/import"; route(); })
+  .catch(() => app.innerHTML = `<p class="err" style="margin-top:40px">Ο browser δεν επιτρέπει αποθήκευση. Αν είσαι σε ιδιωτική περιήγηση, άνοιξε τη σελίδα κανονικά.</p>`);
+</script>
+</body>
+</html>
